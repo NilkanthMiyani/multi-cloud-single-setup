@@ -191,9 +191,9 @@ variable "do_region" {
 }
 
 variable "do_k8s_version" {
-  description = "DOKS Kubernetes version slug (DigitalOcean-specific, e.g. 1.33.1-do.0). List valid values with `doctl kubernetes options versions`."
+  description = "DOKS Kubernetes version slug (DigitalOcean-specific, e.g. 1.36.0-do.3). List valid values with `doctl kubernetes options versions`."
   type        = string
-  default     = "1.33.1-do.0"
+  default     = "1.36.0-do.3"
 }
 
 variable "do_node_size" {
