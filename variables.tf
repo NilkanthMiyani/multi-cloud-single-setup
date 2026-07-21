@@ -35,10 +35,10 @@ variable "node_count" {
 }
 
 variable "tags" {
-  description = "A map of tags to add to all resources (applied as labels on GCP, lowercased)."
+  description = "A map of tags to add to all resources. GCP labels must be lowercase, so the gcp workspace's tfvars uses lowercase keys/values."
   type        = map(string)
   default = {
-    "Project" = "prod-prod"
+    "project" = "prod-prod"
   }
 }
 
