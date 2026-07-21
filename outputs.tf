@@ -14,5 +14,6 @@ output "cluster_endpoint" {
     one(aws_eks_cluster.this[*].endpoint),
     one(azurerm_kubernetes_cluster.this[*].fqdn),
     one(google_container_cluster.this[*].endpoint),
+    one(digitalocean_kubernetes_cluster.this[*].endpoint),
   ), null)
 }

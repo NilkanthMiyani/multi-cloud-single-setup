@@ -1,6 +1,6 @@
 ###############################################################################
-# GCP / GKE
-# Every resource is gated on local.is_gcp so nothing here is created unless
+# GCP / GKEis
+# Every resource  gated on local.is_gcp so nothing here is created unless
 # the workspace is "gcp". All cross-references use [0] indexing.
 ###############################################################################
 

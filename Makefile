@@ -12,7 +12,7 @@
 #   make apply aws AUTO=1
 
 TF     := terraform
-CLOUDS := aws az gcp
+CLOUDS := aws az gcp do
 
 # The cloud is passed as a bare goal (make plan aws). Pick it out of the goals
 # make was invoked with; CLOUD=aws on the command line still works and wins.
@@ -31,9 +31,9 @@ endif
 help:
 	@echo "Multi-cloud Terraform (single codebase, workspace = cloud)"
 	@echo
-	@echo "Usage:  make <verb> <cloud>      cloud = aws | az | gcp"
+	@echo "Usage:  make <verb> <cloud>      cloud = aws | az | gcp | do"
 	@echo "  make plan aws       make apply az        make destroy gcp"
-	@echo "  make output aws     make show gcp"
+	@echo "  make output do      make show gcp"
 	@echo
 	@echo "Options:  AUTO=1   skip the apply/destroy confirmation prompt"
 	@echo "Setup:    make init | upgrade | validate | fmt"
@@ -61,7 +61,7 @@ fmt:
 
 guard-cloud:
 	@if [ -z "$(CLOUD)" ]; then \
-	  echo "Name a cloud: make $(firstword $(MAKECMDGOALS)) <aws|az|gcp>."; exit 1; fi
+	  echo "Name a cloud: make $(firstword $(MAKECMDGOALS)) <aws|az|gcp|do>."; exit 1; fi
 
 # Select the cloud's workspace (creating it on first use) so state lands in
 # terraform.tfstate.d/<cloud>/.

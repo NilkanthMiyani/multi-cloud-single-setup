@@ -19,7 +19,8 @@ resource "aws_eks_cluster" "this" {
     endpoint_private_access = true
     endpoint_public_access  = true
     public_access_cidrs     = var.public_access_cidrs
-    security_group_ids      = [aws_security_group.eks_cluster[0].id]
+    # Left to EKS to auto-manage the cluster security group.
+    # security_group_ids      = [aws_security_group.eks_cluster[0].id]
   }
 
   tags = var.tags
@@ -32,7 +33,7 @@ resource "aws_eks_cluster" "this" {
 resource "aws_iam_role" "cluster" {
   count = local.is_aws
 
-  name = "${var.cluster_name}-cluster-role"
+  name = "${var.project}-Cluster-Role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -51,6 +52,44 @@ resource "aws_iam_role_policy_attachment" "cluster_policy" {
 
   role       = aws_iam_role.cluster[0].name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+}
+
+# --- Cluster security group -------------------------------------------------
+
+resource "aws_security_group" "eks_cluster" {
+  count = local.is_aws
+
+  name        = "${var.project}-cluster-sg"
+  description = "Cluster communication with worker nodes"
+  vpc_id      = aws_vpc.this[0].id
+
+  tags = merge(var.tags, {
+    Name = "${var.project}-cluster-sg"
+  })
+}
+
+resource "aws_security_group_rule" "cluster_inbound" {
+  count = local.is_aws
+
+  description              = "Allow worker nodes to communicate with the cluster API Server"
+  type                     = "ingress"
+  from_port                = 443
+  to_port                  = 443
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.eks_cluster[0].id
+  source_security_group_id = aws_security_group.eks_nodes[0].id
+}
+
+resource "aws_security_group_rule" "cluster_outbound" {
+  count = local.is_aws
+
+  description              = "Allow cluster API Server to communicate with the worker nodes"
+  type                     = "egress"
+  from_port                = 1024
+  to_port                  = 65535
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.eks_cluster[0].id
+  source_security_group_id = aws_security_group.eks_nodes[0].id
 }
 
 # --- Node group -------------------------------------------------------------
@@ -87,7 +126,7 @@ resource "aws_eks_node_group" "this" {
 resource "aws_iam_role" "node" {
   count = local.is_aws
 
-  name = "${var.cluster_name}-node-role"
+  name = "${var.project}-Worker-Role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -120,4 +159,50 @@ resource "aws_iam_role_policy_attachment" "node_ecr" {
 
   role       = aws_iam_role.node[0].name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+}
+
+# --- Node security group ----------------------------------------------------
+
+resource "aws_security_group" "eks_nodes" {
+  count = local.is_aws
+
+  name        = "${var.project}-node-sg"
+  description = "Security group for all nodes in the cluster"
+  vpc_id      = aws_vpc.this[0].id
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = merge(var.tags, {
+    Name                                        = "${var.project}-node-sg"
+    "kubernetes.io/cluster/${var.cluster_name}" = "owned"
+  })
+}
+
+resource "aws_security_group_rule" "nodes_internal" {
+  count = local.is_aws
+
+  description              = "Allow nodes to communicate with each other"
+  type                     = "ingress"
+  from_port                = 0
+  to_port                  = 65535
+  protocol                 = "-1"
+  security_group_id        = aws_security_group.eks_nodes[0].id
+  source_security_group_id = aws_security_group.eks_nodes[0].id
+}
+
+resource "aws_security_group_rule" "nodes_cluster_inbound" {
+  count = local.is_aws
+
+  description              = "Allow worker Kubelets and pods to receive communication from the cluster control plane"
+  type                     = "ingress"
+  from_port                = 1025
+  to_port                  = 65535
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.eks_nodes[0].id
+  source_security_group_id = aws_security_group.eks_cluster[0].id
 }

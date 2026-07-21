@@ -1,9 +1,9 @@
 # Multi-Cloud Kubernetes with a Single Terraform Setup
 
 One flat Terraform codebase that provisions a managed Kubernetes cluster on
-**AWS (EKS)**, **Azure (AKS)**, or **GCP (GKE)** — the target cloud is chosen by
-which **Terraform workspace** you select, and each workspace keeps its own state
-file.
+**AWS (EKS)**, **Azure (AKS)**, **GCP (GKE)**, or **DigitalOcean (DOKS)** — the
+target cloud is chosen by which **Terraform workspace** you select, and each
+workspace keeps its own state file.
 
 > ℹ️ **Companion project.** This is the single-codebase variant. A per-cloud
 > directory variant (one root module per cloud, so a run only loads that cloud's
@@ -12,14 +12,16 @@ file.
 
 ## How it works
 
-- The **workspace name** (`aws` | `az` | `gcp`) selects the target cloud.
+- The **workspace name** (`aws` | `az` | `gcp` | `do`) selects the target cloud.
 - [locals.tf](locals.tf) reads `terraform.workspace` into `local.cloud` and
-  turns it into `is_aws` / `is_azure` / `is_gcp` flags (`1` or `0`). Selecting
-  an unknown workspace (including the `default` one) fails the run immediately.
+  turns it into `is_aws` / `is_azure` / `is_gcp` / `is_do` flags (`1` or `0`).
+  Selecting an unknown workspace (including the `default` one) fails the run
+  immediately.
 - Every resource in [eks-cluster.tf](eks-cluster.tf),
-  [aks-cluster.tf](aks-cluster.tf), and [gke-cluster.tf](gke-cluster.tf)
-  carries a `count` gated on its flag, so only the selected cloud's resources
-  are created. The other two clouds produce **zero** resources.
+  [aks-cluster.tf](aks-cluster.tf), [gke-cluster.tf](gke-cluster.tf), and
+  [do-cluster.tf](do-cluster.tf) carries a `count` gated on its flag, so only
+  the selected cloud's resources are created. The other three clouds produce
+  **zero** resources.
 - **State is isolated per cloud by the workspace** — each lives under
   `terraform.tfstate.d/<cloud>/terraform.tfstate` automatically, no `-state`
   flag needed. There is **no remote backend** and **no modules** — everything is
@@ -29,19 +31,21 @@ file.
 
 ```
 .
-├── providers.tf          # required_providers + the three provider blocks
+├── providers.tf          # required_providers + the four provider blocks
 ├── variables.tf          # cluster_name, k8s_version + per-cloud flat vars
-├── locals.tf             # cloud (from workspace) + is_aws / is_azure / is_gcp
+├── locals.tf             # cloud (from workspace) + is_aws / is_azure / is_gcp / is_do
 ├── networking.tf         # AWS VPC, subnets, IGW/NAT, route tables (EKS only)
-├── eks-cluster.tf        # EKS cluster, node group, launch template + IAM roles
+├── eks-cluster.tf        # EKS cluster, node group + IAM roles + security groups
 ├── aks-cluster.tf        # resource group + AKS cluster
 ├── gke-cluster.tf        # GKE cluster + node pool
+├── do-cluster.tf         # DigitalOcean VPC + DOKS cluster + node pool
 ├── outputs.tf            # cluster_name, cluster_endpoint (coalesce over clouds)
 ├── Makefile              # make <verb> <cloud>, e.g. make apply aws
 ├── envs/
 │   ├── aws-prod.tfvars
 │   ├── az-prod.tfvars
-│   └── gcp-prod.tfvars
+│   ├── gcp-prod.tfvars
+│   └── do-prod.tfvars
 └── terraform.tfstate.d/  # gitignored, one state dir per workspace
 ```
 
@@ -89,6 +93,16 @@ gcloud config set project "<PROJECT_ID>"
 ```
 
 Set `gcp_project` in `envs/gcp-prod.tfvars` to the same project id.
+
+### DigitalOcean
+
+```bash
+export DIGITALOCEAN_TOKEN="<DO_API_TOKEN>"   # or DIGITALOCEAN_ACCESS_TOKEN
+```
+
+Alternatively set `do_token` in `envs/do-prod.tfvars`. Note that DOKS uses
+DigitalOcean-specific version slugs (e.g. `1.33.1-do.0`) via `do_k8s_version` —
+list valid values with `doctl kubernetes options versions`.
 
 ## Usage
 

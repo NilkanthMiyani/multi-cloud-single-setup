@@ -173,3 +173,37 @@ variable "gcp_credentials" {
   type        = string
   default     = ""
 }
+
+# --- DigitalOcean / DOKS ---------------------------------------------------
+# Flat variables (only consumed in the "do" workspace).
+
+variable "do_token" {
+  description = "DigitalOcean API token. Leave blank to use DIGITALOCEAN_TOKEN / DIGITALOCEAN_ACCESS_TOKEN env vars."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "do_region" {
+  description = "DigitalOcean region slug for the cluster (e.g. blr1, nyc1)."
+  type        = string
+  default     = "blr1"
+}
+
+variable "do_k8s_version" {
+  description = "DOKS Kubernetes version slug (DigitalOcean-specific, e.g. 1.33.1-do.0). List valid values with `doctl kubernetes options versions`."
+  type        = string
+  default     = "1.33.1-do.0"
+}
+
+variable "do_node_size" {
+  description = "Droplet size slug for the default node pool (e.g. s-2vcpu-4gb)."
+  type        = string
+  default     = "s-2vcpu-4gb"
+}
+
+variable "do_vpc_cidr" {
+  description = "CIDR block for the DigitalOcean VPC."
+  type        = string
+  default     = "10.1.0.0/16"
+}

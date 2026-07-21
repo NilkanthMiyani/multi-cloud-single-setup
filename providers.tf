@@ -14,6 +14,10 @@ terraform {
       source  = "hashicorp/google"
       version = "~> 6.0"
     }
+    digitalocean = {
+      source  = "digitalocean/digitalocean"
+      version = "~> 2.0"
+    }
   }
 }
 
@@ -43,4 +47,10 @@ provider "google" {
 
   # Blank credentials fall back to Application Default Credentials.
   credentials = var.gcp_credentials != "" ? file(var.gcp_credentials) : null
+}
+
+provider "digitalocean" {
+  # Blank token falls back to the DIGITALOCEAN_TOKEN / DIGITALOCEAN_ACCESS_TOKEN
+  # environment variables.
+  token = var.do_token != "" ? var.do_token : null
 }

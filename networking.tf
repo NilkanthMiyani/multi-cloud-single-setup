@@ -113,108 +113,12 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public[0].id
 }
 
-resource "aws_route_table" "private" {
+# Private subnets have no explicit route-table association, so they fall back to
+# the VPC's default (main) route table. Route its egress through the NAT gateway.
+resource "aws_route" "private_nat" {
   count = local.is_aws
 
-  vpc_id = aws_vpc.this[0].id
-
-  route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.this[0].id
-  }
-
-  tags = merge(var.tags, {
-    Name = "${var.project}-private-rt"
-  })
-}
-
-resource "aws_route_table_association" "private" {
-  count = local.is_aws == 1 ? var.availability_zones_count : 0
-
-  subnet_id      = aws_subnet.private[count.index].id
-  route_table_id = aws_route_table.private[0].id
-}
-
-# --- Security groups --------------------------------------------------------
-
-# Control plane security group.
-resource "aws_security_group" "eks_cluster" {
-  count = local.is_aws
-
-  name        = "${var.project}-cluster-sg"
-  description = "Cluster communication with worker nodes"
-  vpc_id      = aws_vpc.this[0].id
-
-  tags = merge(var.tags, {
-    Name = "${var.project}-cluster-sg"
-  })
-}
-
-resource "aws_security_group_rule" "cluster_inbound" {
-  count = local.is_aws
-
-  description              = "Allow worker nodes to communicate with the cluster API Server"
-  type                     = "ingress"
-  from_port                = 443
-  to_port                  = 443
-  protocol                 = "tcp"
-  security_group_id        = aws_security_group.eks_cluster[0].id
-  source_security_group_id = aws_security_group.eks_nodes[0].id
-}
-
-resource "aws_security_group_rule" "cluster_outbound" {
-  count = local.is_aws
-
-  description              = "Allow cluster API Server to communicate with the worker nodes"
-  type                     = "egress"
-  from_port                = 1024
-  to_port                  = 65535
-  protocol                 = "tcp"
-  security_group_id        = aws_security_group.eks_cluster[0].id
-  source_security_group_id = aws_security_group.eks_nodes[0].id
-}
-
-# Worker node security group.
-resource "aws_security_group" "eks_nodes" {
-  count = local.is_aws
-
-  name        = "${var.project}-node-sg"
-  description = "Security group for all nodes in the cluster"
-  vpc_id      = aws_vpc.this[0].id
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  tags = merge(var.tags, {
-    Name                                        = "${var.project}-node-sg"
-    "kubernetes.io/cluster/${var.cluster_name}" = "owned"
-  })
-}
-
-resource "aws_security_group_rule" "nodes_internal" {
-  count = local.is_aws
-
-  description              = "Allow nodes to communicate with each other"
-  type                     = "ingress"
-  from_port                = 0
-  to_port                  = 65535
-  protocol                 = "-1"
-  security_group_id        = aws_security_group.eks_nodes[0].id
-  source_security_group_id = aws_security_group.eks_nodes[0].id
-}
-
-resource "aws_security_group_rule" "nodes_cluster_inbound" {
-  count = local.is_aws
-
-  description              = "Allow worker Kubelets and pods to receive communication from the cluster control plane"
-  type                     = "ingress"
-  from_port                = 1025
-  to_port                  = 65535
-  protocol                 = "tcp"
-  security_group_id        = aws_security_group.eks_nodes[0].id
-  source_security_group_id = aws_security_group.eks_cluster[0].id
+  route_table_id         = aws_vpc.this[0].default_route_table_id
+  nat_gateway_id         = aws_nat_gateway.this[0].id
+  destination_cidr_block = "0.0.0.0/0"
 }
