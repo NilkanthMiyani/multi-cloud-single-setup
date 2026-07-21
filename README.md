@@ -56,13 +56,14 @@ workspace keeps its own state file.
 
 ## Authentication setup
 
-> ⚠️ **All three providers are configured on every run.** Because the single
-> config contains resource blocks for all three clouds, Terraform configures all
-> three providers regardless of the workspace — and the **azurerm** provider
+> ⚠️ **All four providers are configured on every run.** Because the single
+> config contains resource blocks for all four clouds, Terraform configures all
+> four providers regardless of the workspace — and the **azurerm** provider
 > authenticates *eagerly*, so a valid Azure session (`az login` or `ARM_*`
-> credentials) is required **even when you are deploying AWS or GCP**. The
-> `count` gate only suppresses *resources*, not provider authentication. The AWS
-> and GCP providers authenticate lazily and don't block a run for another cloud.
+> credentials) is required **even when you are deploying AWS, GCP, or
+> DigitalOcean**. The `count` gate only suppresses *resources*, not provider
+> authentication. The AWS, GCP, and DigitalOcean providers authenticate lazily
+> and don't block a run for another cloud.
 
 ### AWS
 
@@ -120,10 +121,10 @@ make apply aws AUTO=1     # apply with -auto-approve
 make output aws
 make destroy aws
 
-# swap the cloud for az / gcp: make plan az, make apply gcp, ...
+# swap the cloud for az / gcp / do: make plan az, make apply gcp, make output do, ...
 ```
 
-The pattern is always `make <verb> <cloud>` (cloud = `aws` | `az` | `gcp`):
+The pattern is always `make <verb> <cloud>` (cloud = `aws` | `az` | `gcp` | `do`):
 
 | Command | What it does |
 |---------|--------------|
@@ -152,6 +153,7 @@ terraform init                          # run once in the directory
 terraform workspace new aws
 terraform workspace new az
 terraform workspace new gcp
+terraform workspace new do
 
 # AWS
 terraform workspace select aws
@@ -165,6 +167,10 @@ terraform apply   -var-file=envs/az-prod.tfvars
 # GCP — swap aws → gcp
 terraform workspace select gcp
 terraform apply   -var-file=envs/gcp-prod.tfvars
+
+# DigitalOcean — swap aws → do
+terraform workspace select do
+terraform apply   -var-file=envs/do-prod.tfvars
 ```
 
 `terraform workspace show` prints the workspace you're currently in, and
@@ -177,16 +183,17 @@ terraform apply   -var-file=envs/gcp-prod.tfvars
 > matching **inputs**. Keep them aligned — select `aws`, pass
 > `envs/aws-prod.tfvars` (the Makefile does this for you).
 >
-> Running in the `default` workspace (or any name other than `aws`/`az`/`gcp`)
-> fails fast via the guard in [locals.tf](locals.tf), so a bare
+> Running in the `default` workspace (or any name other than
+> `aws`/`az`/`gcp`/`do`) fails fast via the guard in [locals.tf](locals.tf),
+> so a bare
 > `terraform apply` can't silently touch the wrong state.
 
 ## Trade-offs & the provider caveat
 
 This single-codebase design is compact, but it has one structural cost: **every
-run configures all three providers**, and azurerm authenticates eagerly (see
-[Authentication setup](#authentication-setup)). So deploying AWS or GCP still
-requires a valid Azure session.
+run configures all four providers**, and azurerm authenticates eagerly (see
+[Authentication setup](#authentication-setup)). So deploying AWS, GCP, or
+DigitalOcean still requires a valid Azure session.
 
 If that is a problem, use the companion **per-cloud directory** variant in
 `../multi-cloud-setup`, where each cloud is its own root module and a run only
